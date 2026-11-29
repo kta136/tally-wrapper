@@ -168,6 +168,25 @@ public class BillDocumentRenderTests
         KeepSample("sample_invoice_carats.pdf", pdf);
     }
 
+    /// <summary>A bill of one item, kept as <c>sample_invoice_one_item.pdf</c>: its items table has no Total row.</summary>
+    [Fact]
+    public void Sample_invoice_with_one_item_renders()
+    {
+        var line = RichContent().Lines[0];
+        var totals = ShowroomBilling.Application.Bills.BillCalculator.BuildTotals(line.LineTotal, discount: 0m, bankCharges: 0m);
+        var content = RichContent() with
+        {
+            Lines = [line],
+            Totals = new BillTotalsDto(
+                totals.SubtotalBase, totals.Discount, totals.Cgst + totals.Sgst, totals.RoundOff, totals.GrandTotal, totals.BankCharges),
+        };
+
+        var pdf = Renderer.GeneratePdf(PrintDocumentOptions.ForInvoice(content, [CopyLabel.Original], StructuredLayout()));
+
+        AssertPdfMagic(pdf);
+        KeepSample("sample_invoice_one_item.pdf", pdf);
+    }
+
     [Fact]
     public void Overflowing_sample_invoice_renders()
     {

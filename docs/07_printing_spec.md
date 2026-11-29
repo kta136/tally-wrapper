@@ -271,7 +271,8 @@ pages through section dispatchers. The default order remains:
    and carats are added apart, as on the Invoice tab's totals row (`ct` is carats,
    any other unit grams), one line each in the cell, grams first
    (`BillDocument.WeightTotal`). The row's other cells stay empty; the amounts are
-   added up in the summary.
+   added up in the summary. A bill of one item has no `Total` row, since it would
+   only repeat that item's weights.
 5. Right-aligned summary: `Items Total (Incl. GST)`, optional `Discount`,
    optional `Bank Charges` (`+`, added after GST), optional `Round Off`, bold
    `Total Amount (Incl. GST)`. The printed round-off is what takes those

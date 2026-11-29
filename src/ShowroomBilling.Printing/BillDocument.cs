@@ -499,6 +499,12 @@ public sealed class BillDocument : IDocument
 
             // The total row: each weight column added up, one line per unit; the
             // other columns stay empty (the amounts are added up in the summary).
+            // A bill of one item has none: it would only repeat that item's weights.
+            if (lines.Count < 2)
+            {
+                return;
+            }
+
             void WeightTotalCell(IEnumerable<(decimal Weight, string Unit)> printed)
             {
                 var totals = WeightTotal(printed);
