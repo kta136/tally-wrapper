@@ -436,28 +436,33 @@ public sealed class BillDocument : IDocument
                 HeaderCell("Amount", right: true);
             });
 
+            // Items-table cells use the header's _smallFont (body − 1) so 12-char
+            // values like "₹1,46,359.75" don't wrap inside fixed-width Rate/g and
+            // Amount columns at the default 11pt body. Headers were already on
+            // _smallFont, so the table now reads at one consistent size.
+            IContainer Cell(IContainer c) => c.Border(1f).BorderColor(Colors.Black)
+                .PaddingVertical(V(2)).PaddingHorizontal(4)
+                .DefaultTextStyle(ts => ts.FontSize(_smallFont));
+
+            void ValueCell(string text, bool center = false, bool bold = false)
+            {
+                var cell = table.Cell().Element(Cell);
+                cell = center ? cell.AlignCenter() : cell.AlignRight();
+                cell.ScaleToFit().Text(t =>
+                {
+                    var span = t.Span(KeepOnOneLine(text)).FontSize(_xSmallFont);
+                    if (bold) span.SemiBold();
+                });
+            }
+
+            // The weights each column prints, for the total row below the lines.
+            var grossPrinted = new List<(decimal Weight, string Unit)>();
+            var lessPrinted = new List<(decimal Weight, string Unit)>();
+            var netPrinted = new List<(decimal Weight, string Unit)>();
+
             int idx = 1;
             foreach (var line in lines)
             {
-                // Items-table cells use the header's _smallFont (body − 1) so 12-char
-                // values like "₹1,46,359.75" don't wrap inside fixed-width Rate/g and
-                // Amount columns at the default 11pt body. Headers were already on
-                // _smallFont, so the table now reads at one consistent size.
-                IContainer Cell(IContainer c) => c.Border(1f).BorderColor(Colors.Black)
-                    .PaddingVertical(V(2)).PaddingHorizontal(4)
-                    .DefaultTextStyle(ts => ts.FontSize(_smallFont));
-
-                void ValueCell(string text, bool center = false, bool bold = false)
-                {
-                    var cell = table.Cell().Element(Cell);
-                    cell = center ? cell.AlignCenter() : cell.AlignRight();
-                    cell.ScaleToFit().Text(t =>
-                    {
-                        var span = t.Span(KeepOnOneLine(text)).FontSize(_xSmallFont);
-                        if (bold) span.SemiBold();
-                    });
-                }
-
                 var unit = string.IsNullOrWhiteSpace(line.Unit) ? "g" : line.Unit!.Trim();
                 var grossWt = line.GrossWeight ?? 0m;
                 var lessWt = line.LessWeight ?? 0m;
@@ -468,11 +473,16 @@ public sealed class BillDocument : IDocument
 
                 if (hasLessWt)
                 {
-                    ValueCell(!isDiamond && grossWt > 0m ? FormatWeight(grossWt, unit) : "—");
-                    ValueCell(!isDiamond && lessWt > 0m ? FormatWeight(lessWt, unit) : "—");
+                    var showGross = !isDiamond && grossWt > 0m;
+                    var showLess = !isDiamond && lessWt > 0m;
+                    ValueCell(showGross ? FormatWeight(grossWt, unit) : "—");
+                    ValueCell(showLess ? FormatWeight(lessWt, unit) : "—");
+                    if (showGross) grossPrinted.Add((grossWt, unit));
+                    if (showLess) lessPrinted.Add((lessWt, unit));
                 }
 
                 ValueCell(FormatWeight(line.Quantity, unit));
+                netPrinted.Add((line.Quantity, unit));
                 ValueCell(isDiamond ? "—" : line.Karat ?? "—", center: true);
                 ValueCell(FormatMaking(line));
 
@@ -486,8 +496,55 @@ public sealed class BillDocument : IDocument
                 ValueCell(FormatMoney(line.LineTotal), bold: true);
                 idx++;
             }
+
+            // The total row: each weight column added up, one line per unit; the
+            // other columns stay empty (the amounts are added up in the summary).
+            void WeightTotalCell(IEnumerable<(decimal Weight, string Unit)> printed)
+            {
+                var totals = WeightTotal(printed);
+                table.Cell().Element(Cell).Column(column =>
+                {
+                    foreach (var total in totals.Count == 0 ? ["\u2014"] : totals)
+                    {
+                        column.Item().AlignRight().ScaleToFit()
+                            .Text(t => t.Span(KeepOnOneLine(total)).FontSize(_xSmallFont).SemiBold());
+                    }
+                });
+            }
+
+            table.Cell().Element(Cell);
+            table.Cell().Element(Cell).Text(t => t.Span("Total").SemiBold());
+            if (hasLessWt)
+            {
+                WeightTotalCell(grossPrinted);
+                WeightTotalCell(lessPrinted);
+            }
+            WeightTotalCell(netPrinted);
+            table.Cell().Element(Cell); // Purity
+            table.Cell().Element(Cell); // Making
+            if (hasExtra)
+            {
+                table.Cell().Element(Cell);
+            }
+            table.Cell().Element(Cell); // Rate/g
+            table.Cell().Element(Cell); // Amount
         });
     }
+
+    /// <summary>
+    /// What the items table's total row prints under one weight column: the
+    /// weights that column printed, added up with grams and carats apart, grams
+    /// first. A weight in "ct" is carats and any other unit is grams, as on the
+    /// Invoice tab's totals row, because adding a diamond's carats to a chain's
+    /// grams gives a number that means nothing. Each total carries the unit as
+    /// its first line printed it. Empty when the column printed no weight.
+    /// </summary>
+    public static IReadOnlyList<string> WeightTotal(IEnumerable<(decimal Weight, string Unit)> printed) =>
+        printed
+            .GroupBy(weight => string.Equals(weight.Unit, ItemUnits.Carat, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(group => group.Key)
+            .Select(group => FormatWeight(group.Sum(weight => weight.Weight), group.First().Unit))
+            .ToList();
 
     private static string KeepOnOneLine(string text) => text.Replace(" ", "\u00A0", StringComparison.Ordinal);
 

@@ -38,6 +38,22 @@ public class BillDocumentRenderTests
     }
 
     [Fact]
+    public void The_weight_total_adds_grams_and_carats_apart()
+    {
+        var total = BillDocument.WeightTotal([(0.5m, "ct"), (22.345m, "g"), (3.5m, "gm"), (0.25m, "CT")]);
+
+        // Grams first, each in the unit its first line printed; "g" and "gm" are both grams.
+        Assert.Equal(["25.845g", "0.750ct"], total);
+    }
+
+    [Fact]
+    public void The_weight_total_of_a_column_without_weights_is_empty()
+    {
+        Assert.Empty(BillDocument.WeightTotal([]));
+        Assert.Equal(["26g"], BillDocument.WeightTotal([(22.5m, "g"), (3.5m, "g")]));
+    }
+
+    [Fact]
     public void GeneratePdf_renders_one_page_per_copy()
     {
         var content = MinimalContent();
@@ -131,6 +147,25 @@ public class BillDocumentRenderTests
 
         AssertPdfMagic(pdf);
         KeepSample("sample_invoice_bank_charges.pdf", pdf);
+    }
+
+    /// <summary>
+    /// The same invoice with its diamond weighed in carats, kept as
+    /// <c>sample_invoice_carats.pdf</c>: the Net Wt total prints a grams line and a carats line.
+    /// </summary>
+    [Fact]
+    public void Sample_invoice_with_carats_renders()
+    {
+        var content = RichContent();
+        content = content with
+        {
+            Lines = [content.Lines[0], content.Lines[1] with { Quantity = 0.500m, Unit = "ct", GrossWeight = 0.500m }],
+        };
+
+        var pdf = Renderer.GeneratePdf(PrintDocumentOptions.ForInvoice(content, [CopyLabel.Original], StructuredLayout()));
+
+        AssertPdfMagic(pdf);
+        KeepSample("sample_invoice_carats.pdf", pdf);
     }
 
     [Fact]

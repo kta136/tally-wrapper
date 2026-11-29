@@ -266,6 +266,12 @@ pages through section dispatchers. The default order remains:
    values use compact print formatting (`22.345g`, `12.5%+150/g`) to avoid
    space-based wraps in the fixed-width columns. `Making` is narrower than the
    old wide column but still fits the rare percentage+labour value.
+   A last `Total` row adds up each weight column shown (`Gross`, `Less`, `Net Wt`):
+   the weights that column printed, so a diamond line's `—` adds nothing. Grams
+   and carats are added apart, as on the Invoice tab's totals row (`ct` is carats,
+   any other unit grams), one line each in the cell, grams first
+   (`BillDocument.WeightTotal`). The row's other cells stay empty; the amounts are
+   added up in the summary.
 5. Right-aligned summary: `Items Total (Incl. GST)`, optional `Discount`,
    optional `Bank Charges` (`+`, added after GST), optional `Round Off`, bold
    `Total Amount (Incl. GST)`. The printed round-off is what takes those
